@@ -3,11 +3,11 @@ DATASET        ?= docs
 K              ?= 10
 ARGS           ?= search "How do I serve a LoRA adapter with the OpenAI server?" --k 5
 
-SCOPE       = UnansweredQuestions
-QUESTIONS   = data/datasets/$(SCOPE)/dataset_$(DATASET)_public.json
+SCOPE        = UnansweredQuestions
+QUESTIONS    = data/datasets/$(SCOPE)/dataset_$(DATASET)_public.json
 GROUND_TRUTH = data/datasets/AnsweredQuestions/dataset_$(DATASET)_public.json
-SEARCH_DIR  = data/output/search_results/$(SCOPE)
-ANSWER_DIR  = data/output/search_results_and_answer/$(SCOPE)
+SEARCH_DIR   = data/output/search_results/$(DATASET)
+ANSWER_DIR   = data/output/search_results_and_answer/$(DATASET)
 
 MYPY_FLAGS = --warn-return-any --warn-unused-ignores --ignore-missing-imports \
              --disallow-untyped-defs --check-untyped-defs

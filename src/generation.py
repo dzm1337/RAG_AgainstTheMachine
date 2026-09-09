@@ -25,7 +25,7 @@ def read_source(source: MinimalSource) -> str:
         text = Path(source.file_path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return ""
-    return text[source.first_character_index : source.last_character_index]
+    return text[source.first_character_index:source.last_character_index]
 
 
 def build_prompt(
@@ -60,7 +60,7 @@ def load_model() -> tuple[Any, Any]:
     return tokenizer, model
 
 
-def generate(question: str, sources: list[MinimalSource]) -> str:
+def generate(question: str, sources: list[MinimalSource]) -> Any:
     tokenizer, model = load_model()
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -80,5 +80,5 @@ def generate(question: str, sources: list[MinimalSource]) -> str:
             do_sample=False,
             pad_token_id=tokenizer.eos_token_id,
         )
-    new_tokens = output[0][inputs["input_ids"].shape[-1] :]
+    new_tokens = output[0][inputs["input_ids"].shape[-1]:]
     return tokenizer.decode(new_tokens, skip_special_tokens=True).strip()

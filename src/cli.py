@@ -6,7 +6,16 @@ from tqdm import tqdm
 from src.chunking import chunk_corpus
 from src.evaluation import recall_at_k
 from src.generation import generate
-from src.indexing import Index, bm25, build_index, load_index, save_index
+from src.indexing import (
+    Index,
+    bm25,
+    build_index,
+    build_index_vector,
+    load_embedding,
+    load_index,
+    save_index,
+    save_index_vector,
+)
 from src.models import (
     MinimalAnswer,
     MinimalSearchResults,
@@ -22,7 +31,7 @@ def _open_index(directory: str) -> Index | None:
         return load_index(directory)
     except FileNotFoundError:
         print(f"no index in {directory}")
-        print("Build one first: uv run python3 -m src index")
+        print("Build one first: make index")
         return None
 
 
@@ -30,6 +39,7 @@ def index(
     max_chunk_size: int = 2000,
     corpus_root: str = "data/raw",
     save_directory: str = "data/processed",
+    semantic: bool = False,
 ) -> None:
     """Chunk the corpus and continues the BM25 index"""
     if not Path(corpus_root).is_dir():
@@ -39,13 +49,15 @@ def index(
     if not chunks:
         print(f"No indexable files under {corpus_root}")
         return
+    if semantic:
+        save_index_vector(
+            build_index_vector(chunks, load_embedding()), save_directory
+        )
     save_index(build_index(chunks), save_directory)
-    print(
-        f"Ingestion complete! {len(chunks)} chunks saved in {save_directory}"
-    )
+    print(f"Ingestion complete! saved in {save_directory}")
 
 
-def search(query: str, k: int = 10, index_dir: str = "data/processed"):
+def search(query: str, k: int = 10, index_dir: str = "data/processed") -> None:
     """Print the top-k sources for a single query"""
     opened = _open_index(index_dir)
     if opened is None:
@@ -132,7 +144,8 @@ def answer(query: str, k: int = 10, index_dir: str = "data/processed") -> None:
     if not sources:
         print(f"Nothing matched found for query: {query}")
         return
-    print(generate(str(query), sources))
+    answer = generate(str(query), sources)
+    print(answer)
 
 
 def answer_dataset(
@@ -154,16 +167,19 @@ def answer_dataset(
         f"Loaded {len(results.search_results)} questions from "
         f"{student_search_results_path}"
     )
-
-    answers = [
-        MinimalAnswer(
-            question_id=result.question_id,
-            question=result.question,
-            retrieved_sources=result.retrieved_sources,
-            answer=generate(result.question, result.retrieved_sources),
+    answers = []
+    for result in tqdm(results.search_results, desc="Answering"):
+        question = result.question
+        answer = generate(question, result.retrieved_sources)
+        print(f"Question: {result.question}\nAnswer: {answer}")
+        answers.append(
+            MinimalAnswer(
+                question=question,
+                question_id=result.question_id,
+                retrieved_sources=result.retrieved_sources,
+                answer=answer,
+            )
         )
-        for result in tqdm(results.search_results, desc="Answering")
-    ]
     output = Path(save_directory) / Path(student_search_results_path).name
     output.parent.mkdir(parents=True, exist_ok=True)
     payload = StudentSearchResultsAndAnswer(

@@ -232,6 +232,8 @@ def split_markdown_section(
 ) -> list[Span]:
     """Subdivide a section on deeper headers while it is oversized."""
     # stop once the block is small enough or no header level is left
+    if not headers:
+        return []
     if end - start <= config.size or level > MAX_HEADER_LEVEL:
         return [(start, end)]
     cuts = [
@@ -340,7 +342,7 @@ def find_comment_start(
     while lineno > 1:  # no line above current
         previous = line_starts[lineno - 2]  # start of the previous line.
         line = content[
-            previous : line_starts[lineno - 1]
+            previous:line_starts[lineno - 1]
         ]  # the content of the previous line and the current
         # never reach past floor: that text belongs to the previous unit
         if previous < floor or not line.lstrip().startswith("#"):
@@ -436,7 +438,7 @@ def build_python_chunks(
     """Turn units into chunks, splitting the oversized ones."""
     chunks: list[Chunk] = []
     for unit in units:
-        if not content[unit.start : unit.end].strip():
+        if not content[unit.start:unit.end].strip():
             continue  # whitespace-only filler is not worth indexing
         context = f"{unit.kind} {unit.name}" if unit.name else unit.kind
         for start, end in split_span(
@@ -463,21 +465,9 @@ def chunk_python_content(
     """Chunk one Python file, falling back to plain windows if unparseable."""
     try:
         units = parse_python_units(content, config)
-    except (SyntaxError, ValueError, RecursionError) as error:
+    except (SyntaxError, ValueError, RecursionError):
         return chunk_plain_content(content, file_path, config)
     return build_python_chunks(content, file_path, units, config)
-
-
-def chunk_python_source(
-    content: str,
-    file_path: str,
-    max_chunk_size: int = DEFAULT_MAX_CHUNK_SIZE,
-    target_chunk_size: int | None = None,
-    overlap: int | None = None,
-) -> list[Chunk]:
-    """Chunk one Python file from its source text."""
-    config = build_config(max_chunk_size, target_chunk_size, overlap)
-    return chunk_python_content(content, file_path, config)
 
 
 def chunk_python_files(

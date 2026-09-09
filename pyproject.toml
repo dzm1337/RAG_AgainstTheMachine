@@ -1,7 +1,7 @@
 [project]
 name = "rag"
 version = "0.1.0"
-requires-python = ">=3.11"
+requires-python = ">=3.10,<=3.12"
 dependencies = [
     "fire>=0.7.1",
     "numpy<2.0.0",
@@ -10,4 +10,19 @@ dependencies = [
     "torch>=2.2,<2.3",
     "accelerate>=1.14.0",
     "pydantic>=2",
+    "sentence-transformers>=5.7.0",
+    "fastapi>=0.141.1",
+    "uvicorn>=0.52.4",
 ]
+
+[tool.mypy]
+exclude = [
+    '^data/',
+    '^\.venv/',
+    '^build/',
+]
+warn_return_any = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+disallow_untyped_defs = true
+check_untyped_defs = true

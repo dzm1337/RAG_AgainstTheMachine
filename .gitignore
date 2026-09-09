@@ -1,11 +1,12 @@
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
-*$py.class
+*.class
 
 # Environments
 .env
-.venv
+.envrc
+.venv/
 
 # Distribution / packaging
 .Python
@@ -25,29 +26,41 @@ wheels/
 .installed.cfg
 *.egg
 
-
-# Unit test / coverage reports
-htmlcov/
+# Type / lint / test caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
 .tox/
 .coverage
 .coverage.*
 .cache
-nosetests.xml
 coverage.xml
 *.cover
 .hypothesis/
-.pytest_cache/
+htmlcov/
 
-# IDE specific files
+# IDE
 .idea/
 .vscode/
 *.swp
 *.swo
 
-# Project data (provided/generated, not part of the submission)
-data/raw/
-data/processed/
-data/output/
+# --- Not part of the submission (subject: repo = src/, pyproject.toml, uv.lock, Makefile, README.md) ---
 
-# Large local archive, not tracked
-.zip
+# Provided corpus + all generated artifacts
+data/
+
+# Evaluation system — must never be committed
+moulinette/
+
+# Personal notes / scratch
+notes/
+
+# Model weights / indexes / embeddings if they ever land outside data/
+*.npz
+*.npy
+*.bin
+*.safetensors
+
+# Local archives
+*.zip
