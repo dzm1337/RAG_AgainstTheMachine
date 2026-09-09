@@ -45,8 +45,6 @@ htmlcov/
 *.swp
 *.swo
 
-# --- Not part of the submission (subject: repo = src/, pyproject.toml, uv.lock, Makefile, README.md) ---
-
 # Provided corpus + all generated artifacts
 data/
 
