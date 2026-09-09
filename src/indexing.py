@@ -141,7 +141,7 @@ def save_index(index: Index, directory: str | Path) -> None:
         tfs=index.tfs,
         idf=index.idf,
         doc_len=index.doc_len,
-    )
+    )  # type: ignore[no-untyped-call]
     terms = list(index.vocab)
     (path / "vocab.json").write_text(json.dumps(terms), encoding="utf-8")
     (path / "sources.json").write_text(
@@ -154,7 +154,9 @@ def load_index(directory: str | Path) -> Index:
     """Load an index written by save_index"""
 
     path = Path(directory)
-    with np.load(path / "postings.npz") as arrays:
+    with np.load(
+        path / "postings.npz"
+    ) as arrays:  # type: ignore[no-untyped-call]
         idxptr = arrays["idxptr"]
         doc_ids = arrays["doc_ids"]
         tfs = arrays["tfs"]
