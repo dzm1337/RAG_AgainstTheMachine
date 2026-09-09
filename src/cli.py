@@ -10,11 +10,8 @@ from src.indexing import (
     Index,
     bm25,
     build_index,
-    build_index_vector,
-    load_embedding,
     load_index,
     save_index,
-    save_index_vector,
 )
 from src.models import (
     MinimalAnswer,
@@ -39,9 +36,8 @@ def index(
     max_chunk_size: int = 2000,
     corpus_root: str = "data/raw",
     save_directory: str = "data/processed",
-    semantic: bool = False,
 ) -> None:
-    """Chunk the corpus and continues the BM25 index"""
+    """Chunk the corpus and build the BM25 index"""
     if not Path(corpus_root).is_dir():
         print(f"Corpus not found: {corpus_root}")
         return
@@ -49,10 +45,6 @@ def index(
     if not chunks:
         print(f"No indexable files under {corpus_root}")
         return
-    if semantic:
-        save_index_vector(
-            build_index_vector(chunks, load_embedding()), save_directory
-        )
     save_index(build_index(chunks), save_directory)
     print(f"Ingestion complete! saved in {save_directory}")
 

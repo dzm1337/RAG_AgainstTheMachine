@@ -2,29 +2,19 @@ import json
 import re
 from collections import Counter
 from collections.abc import Callable
-from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
-from sentence_transformers import SentenceTransformer
 from tqdm import tqdm
 
 from src.models import Chunk, MinimalSource
 
 WORD_RE = re.compile(r"[A-Za-z0-9_]+")
 PARTS = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+")
-EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 Array: TypeAlias = npt.NDArray[np.float32]
-
-
-class VectorIndex(NamedTuple):
-    embeddings: Array
-    sources: list[MinimalSource]
-    dim: int
-    model_name: str
 
 
 class Index(NamedTuple):
@@ -151,7 +141,7 @@ def save_index(index: Index, directory: str | Path) -> None:
         tfs=index.tfs,
         idf=index.idf,
         doc_len=index.doc_len,
-    )   # type: ignore[no-untyped-call]
+    )
     terms = list(index.vocab)
     (path / "vocab.json").write_text(json.dumps(terms), encoding="utf-8")
     (path / "sources.json").write_text(
@@ -164,9 +154,7 @@ def load_index(directory: str | Path) -> Index:
     """Load an index written by save_index"""
 
     path = Path(directory)
-    with np.load(
-        path / "postings.npz"
-    ) as arrays:   # type: ignore[no-untyped-call]
+    with np.load(path / "postings.npz") as arrays:
         idxptr = arrays["idxptr"]
         doc_ids = arrays["doc_ids"]
         tfs = arrays["tfs"]
@@ -193,6 +181,7 @@ def _bm25_scored(
     b: float = 0.75,
     tokenizer: Callable[[str], list[str]] = tokenize,
 ) -> list[tuple[int, float]]:
+    """(chunk_id, score) for every chunk the query touches, best first."""
     scores = np.zeros(index.n_chunks, np.float32)
     for term in tokenizer(query):
         term_id = index.vocab.get(term, None)
@@ -204,11 +193,6 @@ def _bm25_scored(
         scores[docs] += index.idf[term_id] * tf * (k1 + 1) / denom
     order = np.argsort(scores)[::-1]
     return [(int(i), float(scores[i])) for i in order if scores[i] > 0]
-
-
-@lru_cache(maxsize=1)
-def load_embedding() -> SentenceTransformer:
-    return SentenceTransformer(EMBED_MODEL)
 
 
 def bm25(
@@ -223,113 +207,10 @@ def bm25(
     return [index.sources[i] for i, _ in scored[:top_k]]
 
 
-def rrf(
-    rankings: list[list[tuple[int, float]]], c: int = 60
-) -> list[tuple[int, float]]:
-    """Reciprocal Rank Fusion"""
-    fused: dict[int, float] = {
-        doc_id: 0.0 for ranking in rankings for doc_id, score in ranking
-    }
-    for ranking in rankings:
-        for rank, (doc_id, _) in enumerate(ranking):
-            fused[doc_id] += 1 / (c + rank)
-    return sorted(fused.items(), key=lambda x: -x[1])
-
-
-def save_index_vector(v_index: VectorIndex, directory: str | Path) -> None:
-    path = Path(directory)
-    path.mkdir(parents=True, exist_ok=True)
-    np.save(
-        path / "embeddings.npy", v_index.embeddings
-    )   # type: ignore[no-untyped-call]
-    model_name_and_dim = {
-        "dim": v_index.dim,
-        "model_name": v_index.model_name,
-    }
-    (path / "embed.json").write_text(
-        json.dumps(model_name_and_dim), encoding="utf-8"
-    )
-
-
-def load_index_vector(directory: str | Path) -> VectorIndex:
-    path = Path(directory)
-    embeddings = np.load(
-        path / "embeddings.npy"
-    )  # type: ignore[no-untyped-call]
-    model_name_and_dim = json.loads(
-        (path / "embed.json").read_text(encoding="utf-8")
-    )
-    raw = json.loads((path / "sources.json").read_text(encoding="utf-8"))
-
-    return VectorIndex(
-        embeddings=embeddings,
-        dim=model_name_and_dim["dim"],
-        model_name=model_name_and_dim["model_name"],
-        sources=[MinimalSource(**item) for item in raw],
-    )
-
-
-def build_index_vector(
-    chunks: list[Chunk], model: SentenceTransformer
-) -> VectorIndex:
-    chunk_text = [c.index_text for c in chunks]
-    embeddings = model.encode(
-        chunk_text,
-        normalize_embeddings=True,
-        batch_size=64,
-        show_progress_bar=True,
-    )
-    sources = []
-    for chunk in tqdm(chunks, desc="Indexing Vector"):
-        sources.append(
-            MinimalSource(
-                file_path=chunk.file_path,
-                first_character_index=chunk.first_character_index,
-                last_character_index=chunk.last_character_index,
-            )
-        )
-    return VectorIndex(
-        embeddings=embeddings,
-        sources=sources,
-        dim=model.get_embedding_dimension(),
-        model_name=EMBED_MODEL,
-    )
-
-
-def _semantic_scored(
-    v_index: VectorIndex, query: str, model: SentenceTransformer
-) -> list[tuple[int, float]]:
-    q = model.encode([query], normalize_embeddings=True)[0]
-    scores = v_index.embeddings @ q
-    order = np.argsort(scores)[::-1]
-    return [(int(i), float(scores[i])) for i in order]
-
-
-def hybrid_search(
-    index: Index,
-    v_index: VectorIndex,
-    model: SentenceTransformer,
-    query: str,
-    top_k: int = 10,
-) -> list[MinimalSource]:
-    reciprocal_rank_fusion = rrf(
-        [_bm25_scored(index, query), _semantic_scored(v_index, query, model)]
-    )
-    return [
-        index.sources[doc_id] for doc_id, _ in reciprocal_rank_fusion[:top_k]
-    ]
-
-
 if __name__ == "__main__":
     index = load_index("data/processed")
-    v_index = load_index_vector("data/processed")
-
-    print(index.n_chunks, "chunks")
-    print(v_index.embeddings.shape, v_index.dim, v_index.model_name)
-    assert index.n_chunks == v_index.embeddings.shape[0]
+    print(index.n_chunks, "chunks", len(index.vocab), "terms")
 
     q = "how to serve a lora adapter"
-    lex = _bm25_scored(index, q)
-    sem = _semantic_scored(v_index, q, load_embedding())
-    print(lex[:5])
-    print(sem[:5])
+    for chunk_id, score in _bm25_scored(index, q)[:5]:
+        print(f"{score:.2f}  {index.sources[chunk_id].file_path}")

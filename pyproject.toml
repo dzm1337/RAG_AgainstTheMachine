@@ -10,9 +10,6 @@ dependencies = [
     "torch>=2.2,<2.3",
     "accelerate>=1.14.0",
     "pydantic>=2",
-    "sentence-transformers>=5.7.0",
-    "fastapi>=0.141.1",
-    "uvicorn>=0.52.4",
 ]
 
 [tool.mypy]

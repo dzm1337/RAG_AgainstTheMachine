@@ -232,8 +232,6 @@ def split_markdown_section(
 ) -> list[Span]:
     """Subdivide a section on deeper headers while it is oversized."""
     # stop once the block is small enough or no header level is left
-    if not headers:
-        return []
     if end - start <= config.size or level > MAX_HEADER_LEVEL:
         return [(start, end)]
     cuts = [
