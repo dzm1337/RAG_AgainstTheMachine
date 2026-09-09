@@ -151,7 +151,7 @@ def save_index(index: Index, directory: str | Path) -> None:
         tfs=index.tfs,
         idf=index.idf,
         doc_len=index.doc_len,
-    )
+    )   # type: ignore[no-untyped-call]
     terms = list(index.vocab)
     (path / "vocab.json").write_text(json.dumps(terms), encoding="utf-8")
     (path / "sources.json").write_text(
@@ -164,7 +164,9 @@ def load_index(directory: str | Path) -> Index:
     """Load an index written by save_index"""
 
     path = Path(directory)
-    with np.load(path / "postings.npz") as arrays:
+    with np.load(
+        path / "postings.npz"
+    ) as arrays:   # type: ignore[no-untyped-call]
         idxptr = arrays["idxptr"]
         doc_ids = arrays["doc_ids"]
         tfs = arrays["tfs"]
@@ -237,7 +239,9 @@ def rrf(
 def save_index_vector(v_index: VectorIndex, directory: str | Path) -> None:
     path = Path(directory)
     path.mkdir(parents=True, exist_ok=True)
-    np.save(path / "embeddings.npy", v_index.embeddings)
+    np.save(
+        path / "embeddings.npy", v_index.embeddings
+    )   # type: ignore[no-untyped-call]
     model_name_and_dim = {
         "dim": v_index.dim,
         "model_name": v_index.model_name,
@@ -249,7 +253,9 @@ def save_index_vector(v_index: VectorIndex, directory: str | Path) -> None:
 
 def load_index_vector(directory: str | Path) -> VectorIndex:
     path = Path(directory)
-    embeddings = np.load(path / "embeddings.npy")
+    embeddings = np.load(
+        path / "embeddings.npy"
+    )  # type: ignore[no-untyped-call]
     model_name_and_dim = json.loads(
         (path / "embed.json").read_text(encoding="utf-8")
     )
@@ -285,7 +291,7 @@ def build_index_vector(
     return VectorIndex(
         embeddings=embeddings,
         sources=sources,
-        dim=model.get_sentence_embedding_dimension(),
+        dim=model.get_embedding_dimension(),
         model_name=EMBED_MODEL,
     )
 
